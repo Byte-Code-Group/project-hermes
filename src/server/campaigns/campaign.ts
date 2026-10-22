@@ -2,6 +2,8 @@ export type CampaignStatus = "draft" | "sending" | "sent";
 
 export interface Campaign {
   id: string;
+  workspaceId: string;
+  senderId: string;
   name: string;
   subject: string;
   html: string;
@@ -12,6 +14,8 @@ export interface Campaign {
 }
 
 export interface NewCampaign {
+  workspaceId: string;
+  senderId: string;
   name: string;
   subject: string;
   html: string;
@@ -32,7 +36,7 @@ export interface DeliveryRecord {
 export interface CampaignRepository {
   create(input: NewCampaign): Promise<Campaign>;
   findById(id: string): Promise<Campaign | null>;
-  list(): Promise<Campaign[]>;
+  list(workspaceId: string): Promise<Campaign[]>;
   setStatus(id: string, status: CampaignStatus, sentAt?: Date): Promise<void>;
   /** Contact ids that already received this campaign successfully. */
   deliveredContactIds(campaignId: string): Promise<Set<string>>;

@@ -14,6 +14,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Business logic lives in `src/server/<module>` services that depend on ports (interfaces), never on Drizzle/Nodemailer.
 - Wire concrete adapters only in `src/server/services.ts`.
 - New repository behaviour goes into the module's `*.contract.ts` so it's verified against both the in-memory fake and Postgres.
+- Multi-tenancy: every service method takes `workspaceId` and must hide other workspaces' records (NotFound).
+- Server actions and pages call `requireWorkspace()` first; the proxy is only an optimistic cookie check.
 - Server actions and route handlers stay thin: parse input → call a service → map errors with `toActionError`.
+- Provider calls (OCI) go through the `EmailProvisioner` port; tests use `FakeEmailProvisioner`.
 - Pages with Cache Components: request-time data must be read inside `<Suspense>`.
 - Schema changes: edit `src/server/db/schema.ts`, then `pnpm db:generate`.

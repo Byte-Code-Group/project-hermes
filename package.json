@@ -19,9 +19,12 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "better-auth": "^1.7.12",
     "drizzle-orm": "^0.45.4",
     "next": "16.4.2",
     "nodemailer": "^10.2.0",
+    "oci-common": "^2.144.0",
+    "oci-email": "^2.144.0",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",

@@ -1,8 +1,9 @@
 import type { Contact, ContactRepository } from "../contacts/contact";
 import { signUnsubscribeToken } from "../contacts/unsubscribe-token";
 import type { Mailer, OutboundEmail } from "../mail/mailer";
+import type { Sender, SenderRepository } from "../senders/sender";
 import { ConflictError, NotFoundError, ValidationError } from "../shared/errors";
-import type { Campaign, CampaignRepository, NewCampaign } from "./campaign";
+import type { Campaign, CampaignRepository } from "./campaign";
 import { renderTemplate } from "./template";
 
 export interface SendResult {
@@ -12,9 +13,18 @@ export interface SendResult {
   skipped: number;
 }
 
+export interface CampaignInput {
+  senderId: string;
+  name: string;
+  subject: string;
+  html: string;
+  text: string;
+}
+
 interface Deps {
   campaigns: CampaignRepository;
   contacts: ContactRepository;
+  senders: SenderRepository;
   mailer: Mailer;
   appUrl: string;
   unsubscribeSecret: string;
@@ -23,15 +33,25 @@ interface Deps {
 
 const REQUIRED_FIELDS = ["name", "subject", "html"] as const;
 
+function formatAddress(sender: Sender): string {
+  return `"${sender.name.replace(/["\\]/g, "\\$&")}" <${sender.email}>`;
+}
+
 export function createCampaignService({
   campaigns,
   contacts,
+  senders,
   mailer,
   appUrl,
   unsubscribeSecret,
   now = () => new Date(),
 }: Deps) {
-  function buildEmail(campaign: Campaign, contact: Contact): OutboundEmail {
+  async function findOwnedSender(workspaceId: string, senderId: string): Promise<Sender | null> {
+    const sender = senderId ? await senders.findById(senderId) : null;
+    return sender?.workspaceId === workspaceId ? sender : null;
+  }
+
+  function buildEmail(campaign: Campaign, from: string, contact: Contact): OutboundEmail {
     const token = encodeURIComponent(signUnsubscribeToken(contact.id, unsubscribeSecret));
     const unsubscribeUrl = new URL(`/unsubscribe/${token}`, appUrl).toString();
     const oneClickUrl = new URL(`/api/unsubscribe/${token}`, appUrl).toString();
@@ -42,6 +62,7 @@ export function createCampaignService({
       unsubscribeUrl,
     };
     return {
+      from,
       to: contact.email,
       subject: renderTemplate(campaign.subject, data),
       html: renderTemplate(campaign.html, data, { html: true }),
@@ -55,11 +76,16 @@ export function createCampaignService({
   }
 
   return {
-    async createCampaign(input: NewCampaign): Promise<Campaign> {
+    async createCampaign(workspaceId: string, input: CampaignInput): Promise<Campaign> {
       for (const field of REQUIRED_FIELDS) {
         if (!input[field].trim()) throw new ValidationError(`Campaign ${field} is required`);
       }
+      if (!(await findOwnedSender(workspaceId, input.senderId))) {
+        throw new ValidationError("Choose a sender for this campaign");
+      }
       return campaigns.create({
+        workspaceId,
+        senderId: input.senderId,
         name: input.name.trim(),
         subject: input.subject.trim(),
         html: input.html,
@@ -67,23 +93,30 @@ export function createCampaignService({
       });
     },
 
-    listCampaigns(): Promise<Campaign[]> {
-      return campaigns.list();
+    listCampaigns(workspaceId: string): Promise<Campaign[]> {
+      return campaigns.list(workspaceId);
     },
 
-    getCampaign(id: string): Promise<Campaign | null> {
-      return campaigns.findById(id);
-    },
-
-    async sendCampaign(id: string): Promise<SendResult> {
+    async getCampaign(workspaceId: string, id: string): Promise<Campaign | null> {
       const campaign = await campaigns.findById(id);
-      if (!campaign) throw new NotFoundError(`Campaign ${id} not found`);
+      return campaign?.workspaceId === workspaceId ? campaign : null;
+    },
+
+    async sendCampaign(workspaceId: string, id: string): Promise<SendResult> {
+      const campaign = await campaigns.findById(id);
+      if (!campaign || campaign.workspaceId !== workspaceId) {
+        throw new NotFoundError(`Campaign ${id} not found`);
+      }
       if (campaign.status === "sent") throw new ConflictError(`Campaign ${id} was already sent`);
+
+      const sender = await findOwnedSender(workspaceId, campaign.senderId);
+      if (!sender) throw new ValidationError("The campaign's sender no longer exists");
+      const from = formatAddress(sender);
 
       await campaigns.setStatus(id, "sending");
 
       const [recipients, delivered] = await Promise.all([
-        contacts.listSubscribed(),
+        contacts.listSubscribed(workspaceId),
         campaigns.deliveredContactIds(id),
       ]);
       const result: SendResult = { sent: 0, failed: 0, skipped: 0 };
@@ -94,7 +127,7 @@ export function createCampaignService({
           continue;
         }
         try {
-          const { messageId } = await mailer.send(buildEmail(campaign, contact));
+          const { messageId } = await mailer.send(buildEmail(campaign, from, contact));
           await campaigns.recordDelivery({
             campaignId: id,
             contactId: contact.id,

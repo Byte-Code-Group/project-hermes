@@ -18,13 +18,14 @@ describe("contact service", () => {
 
   describe("addContact", () => {
     it("stores a normalized, subscribed contact", async () => {
-      const contact = await service.addContact({
+      const contact = await service.addContact("ws1", {
         email: " Ana@Example.com ",
         firstName: " Ana ",
         lastName: "",
       });
 
       expect(contact).toMatchObject({
+        workspaceId: "ws1",
         email: "ana@example.com",
         firstName: "Ana",
         lastName: null,
@@ -34,20 +35,33 @@ describe("contact service", () => {
     });
 
     it("rejects an invalid email", async () => {
-      await expect(service.addContact({ email: "nope" })).rejects.toThrow(ValidationError);
+      await expect(service.addContact("ws1", { email: "nope" })).rejects.toThrow(ValidationError);
     });
 
-    it("rejects a duplicate email regardless of case", async () => {
-      await service.addContact({ email: "ana@example.com" });
-      await expect(service.addContact({ email: "ANA@example.com" })).rejects.toThrow(
+    it("rejects a duplicate email in the same workspace regardless of case", async () => {
+      await service.addContact("ws1", { email: "ana@example.com" });
+      await expect(service.addContact("ws1", { email: "ANA@example.com" })).rejects.toThrow(
         ConflictError,
       );
     });
+
+    it("allows the same email in different workspaces", async () => {
+      await service.addContact("ws1", { email: "ana@example.com" });
+      await expect(service.addContact("ws2", { email: "ana@example.com" })).resolves.toMatchObject({
+        workspaceId: "ws2",
+      });
+    });
+  });
+
+  it("lists only the workspace's contacts", async () => {
+    await service.addContact("ws1", { email: "a@x.com" });
+    await service.addContact("ws2", { email: "b@x.com" });
+    expect((await service.listContacts("ws1")).map((c) => c.email)).toEqual(["a@x.com"]);
   });
 
   describe("unsubscribe", () => {
     it("unsubscribes the contact referenced by a valid token", async () => {
-      const contact = await service.addContact({ email: "ana@example.com" });
+      const contact = await service.addContact("ws1", { email: "ana@example.com" });
 
       const result = await service.unsubscribe(signUnsubscribeToken(contact.id, secret));
 
@@ -56,7 +70,7 @@ describe("contact service", () => {
     });
 
     it("is idempotent", async () => {
-      const contact = await service.addContact({ email: "ana@example.com" });
+      const contact = await service.addContact("ws1", { email: "ana@example.com" });
       const token = signUnsubscribeToken(contact.id, secret);
 
       await service.unsubscribe(token);
@@ -66,7 +80,7 @@ describe("contact service", () => {
     });
 
     it("fails for a forged token", async () => {
-      await service.addContact({ email: "ana@example.com" });
+      await service.addContact("ws1", { email: "ana@example.com" });
       expect(await service.unsubscribe("forged.token")).toEqual({ ok: false });
     });
 

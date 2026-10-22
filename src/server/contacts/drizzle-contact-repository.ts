@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
 import { contacts } from "../db/schema";
@@ -25,20 +25,27 @@ export class DrizzleContactRepository implements ContactRepository {
     return row ?? null;
   }
 
-  async findByEmail(email: string) {
-    const [row] = await this.db.select().from(contacts).where(eq(contacts.email, email));
+  async findByEmail(workspaceId: string, email: string) {
+    const [row] = await this.db
+      .select()
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.email, email)));
     return row ?? null;
   }
 
-  list() {
-    return this.db.select().from(contacts).orderBy(asc(contacts.createdAt), asc(contacts.id));
-  }
-
-  listSubscribed() {
+  list(workspaceId: string) {
     return this.db
       .select()
       .from(contacts)
-      .where(eq(contacts.status, "subscribed"))
+      .where(eq(contacts.workspaceId, workspaceId))
+      .orderBy(asc(contacts.createdAt), asc(contacts.id));
+  }
+
+  listSubscribed(workspaceId: string) {
+    return this.db
+      .select()
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.status, "subscribed")))
       .orderBy(asc(contacts.createdAt), asc(contacts.id));
   }
 

@@ -6,7 +6,7 @@ export class InMemoryContactRepository implements ContactRepository {
   readonly items: Contact[] = [];
 
   async create(input: NewContact): Promise<Contact> {
-    if (this.items.some((c) => c.email === input.email)) {
+    if (this.items.some((c) => c.workspaceId === input.workspaceId && c.email === input.email)) {
       throw new ConflictError(`Contact ${input.email} already exists`);
     }
     const contact: Contact = {
@@ -25,17 +25,19 @@ export class InMemoryContactRepository implements ContactRepository {
     return found ? { ...found } : null;
   }
 
-  async findByEmail(email: string) {
-    const found = this.items.find((c) => c.email === email);
+  async findByEmail(workspaceId: string, email: string) {
+    const found = this.items.find((c) => c.workspaceId === workspaceId && c.email === email);
     return found ? { ...found } : null;
   }
 
-  async list() {
-    return this.items.map((c) => ({ ...c }));
+  async list(workspaceId: string) {
+    return this.items.filter((c) => c.workspaceId === workspaceId).map((c) => ({ ...c }));
   }
 
-  async listSubscribed() {
-    return this.items.filter((c) => c.status === "subscribed").map((c) => ({ ...c }));
+  async listSubscribed(workspaceId: string) {
+    return this.items
+      .filter((c) => c.workspaceId === workspaceId && c.status === "subscribed")
+      .map((c) => ({ ...c }));
   }
 
   async markUnsubscribed(id: string, at: Date) {

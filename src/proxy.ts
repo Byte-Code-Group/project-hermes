@@ -1,23 +1,16 @@
+import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAuthorized } from "@/server/auth/basic-auth";
+import { isPublicPath } from "@/server/auth/route-access";
 
-// Single-admin protection for the dashboard. Public unsubscribe routes are excluded by the matcher.
+// Optimistic check only (cookie present). Pages and actions validate the session for real.
 export function proxy(request: NextRequest) {
-  const user = process.env.ADMIN_USER;
-  const password = process.env.ADMIN_PASSWORD;
-  if (!user || !password) {
-    return new NextResponse("Admin credentials are not configured", { status: 503 });
-  }
-
-  if (isAuthorized(request.headers.get("authorization"), { user, password })) {
+  const { pathname } = request.nextUrl;
+  if (isPublicPath(pathname) || getSessionCookie(request)) {
     return NextResponse.next();
   }
-  return new NextResponse("Authentication required", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Hermes", charset="UTF-8"' },
-  });
+  return NextResponse.redirect(new URL("/login", request.url));
 }
 
 export const config = {
-  matcher: ["/((?!unsubscribe|api/unsubscribe|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

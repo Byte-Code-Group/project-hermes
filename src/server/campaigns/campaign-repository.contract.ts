@@ -1,18 +1,27 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ContactRepository } from "../contacts/contact";
-import type { CampaignRepository, DeliveryRecord } from "./campaign";
+import type { CampaignRepository, DeliveryRecord, NewCampaign } from "./campaign";
+
+interface Fixtures {
+  campaigns: CampaignRepository;
+  contacts: ContactRepository;
+  /** Persists a workspace with a sender and returns their ids. */
+  createWorkspaceWithSender: () => Promise<{ workspaceId: string; senderId: string }>;
+}
 
 /** Behaviour every CampaignRepository implementation must honour. */
-export function campaignRepositoryContract(
-  makeRepos: () => { campaigns: CampaignRepository; contacts: ContactRepository },
-) {
+export function campaignRepositoryContract(makeRepos: () => Fixtures) {
   describe("CampaignRepository contract", () => {
     let repo: CampaignRepository;
     let contacts: ContactRepository;
-    const input = { name: "Launch", subject: "Hi", html: "<p>Hi</p>", text: "Hi" };
+    let createWorkspaceWithSender: Fixtures["createWorkspaceWithSender"];
+    let ids: { workspaceId: string; senderId: string };
+    let input: NewCampaign;
 
-    beforeEach(() => {
-      ({ campaigns: repo, contacts } = makeRepos());
+    beforeEach(async () => {
+      ({ campaigns: repo, contacts, createWorkspaceWithSender } = makeRepos());
+      ids = await createWorkspaceWithSender();
+      input = { ...ids, name: "Launch", subject: "Hi", html: "<p>Hi</p>", text: "Hi" };
     });
 
     it("creates a draft campaign", async () => {
@@ -25,10 +34,11 @@ export function campaignRepositoryContract(
       expect(await repo.findById("00000000-0000-0000-0000-000000000000")).toBeNull();
     });
 
-    it("lists campaigns newest first", async () => {
+    it("lists a workspace's campaigns newest first", async () => {
       await repo.create({ ...input, name: "first" });
       await repo.create({ ...input, name: "second" });
-      expect((await repo.list()).map((c) => c.name)).toEqual(["second", "first"]);
+      await repo.create({ ...input, ...(await createWorkspaceWithSender()), name: "other" });
+      expect((await repo.list(ids.workspaceId)).map((c) => c.name)).toEqual(["second", "first"]);
     });
 
     it("updates status and sentAt", async () => {
@@ -40,8 +50,10 @@ export function campaignRepositoryContract(
 
     it("upserts deliveries and reports only successful ones", async () => {
       const campaign = await repo.create(input);
-      const a = await contacts.create({ email: "a@x.com", firstName: null, lastName: null });
-      const b = await contacts.create({ email: "b@x.com", firstName: null, lastName: null });
+      const contact = (email: string) =>
+        contacts.create({ workspaceId: ids.workspaceId, email, firstName: null, lastName: null });
+      const a = await contact("a@x.com");
+      const b = await contact("b@x.com");
       const base: Omit<DeliveryRecord, "contactId" | "status"> = {
         campaignId: campaign.id,
         messageId: null,

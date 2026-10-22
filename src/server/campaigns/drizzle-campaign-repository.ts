@@ -22,8 +22,12 @@ export class DrizzleCampaignRepository implements CampaignRepository {
     return row ?? null;
   }
 
-  list() {
-    return this.db.select().from(campaigns).orderBy(desc(campaigns.createdAt), desc(campaigns.id));
+  list(workspaceId: string) {
+    return this.db
+      .select()
+      .from(campaigns)
+      .where(eq(campaigns.workspaceId, workspaceId))
+      .orderBy(desc(campaigns.createdAt), desc(campaigns.id));
   }
 
   async setStatus(id: string, status: CampaignStatus, sentAt?: Date) {

@@ -9,8 +9,6 @@ export interface OciSmtpConfig {
   /** SMTP credential username generated in the OCI console. */
   user: string;
   password: string;
-  /** Must be an approved sender in OCI Email Delivery. */
-  from: string;
 }
 
 export function ociTransportOptions(config: OciSmtpConfig): SMTPTransport.Options {
@@ -33,7 +31,7 @@ export function createOciSmtpMailer(
   return {
     async send(email) {
       const info = await transport.sendMail({
-        from: config.from,
+        from: email.from,
         to: email.to,
         subject: email.subject,
         html: email.html,

@@ -24,20 +24,21 @@ function optionalName(value: string | null | undefined): string | null {
 
 export function createContactService({ contacts, unsubscribeSecret, now = () => new Date() }: Deps) {
   return {
-    async addContact(input: AddContactInput): Promise<Contact> {
+    async addContact(workspaceId: string, input: AddContactInput): Promise<Contact> {
       const email = parseEmail(input.email);
-      if (await contacts.findByEmail(email)) {
+      if (await contacts.findByEmail(workspaceId, email)) {
         throw new ConflictError(`Contact ${email} already exists`);
       }
       return contacts.create({
+        workspaceId,
         email,
         firstName: optionalName(input.firstName),
         lastName: optionalName(input.lastName),
       });
     },
 
-    listContacts(): Promise<Contact[]> {
-      return contacts.list();
+    listContacts(workspaceId: string): Promise<Contact[]> {
+      return contacts.list(workspaceId);
     },
 
     async unsubscribe(token: string): Promise<UnsubscribeResult> {

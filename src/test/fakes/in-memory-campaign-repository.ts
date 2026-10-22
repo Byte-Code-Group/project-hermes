@@ -28,8 +28,11 @@ export class InMemoryCampaignRepository implements CampaignRepository {
     return found ? { ...found } : null;
   }
 
-  async list() {
-    return this.items.map((c) => ({ ...c })).reverse();
+  async list(workspaceId: string) {
+    return this.items
+      .filter((c) => c.workspaceId === workspaceId)
+      .map((c) => ({ ...c }))
+      .reverse();
   }
 
   async setStatus(id: string, status: CampaignStatus, sentAt?: Date) {

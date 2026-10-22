@@ -7,7 +7,6 @@ const config = {
   port: 587,
   user: "ocid1.user..@ocid1.tenancy..",
   password: "pw",
-  from: "Hermes <no-reply@example.com>",
 };
 
 describe("ociTransportOptions", () => {
@@ -30,12 +29,13 @@ describe("ociTransportOptions", () => {
 });
 
 describe("createOciSmtpMailer", () => {
-  it("sends through the transport with the configured sender", async () => {
+  it("sends through the transport", async () => {
     const transport = nodemailer.createTransport({ jsonTransport: true });
     const sendMail = vi.spyOn(transport, "sendMail");
     const mailer = createOciSmtpMailer(config, transport);
 
     const { messageId } = await mailer.send({
+      from: '"Acme" <news@acme.com>',
       to: "ana@example.com",
       subject: "Hi",
       html: "<p>Hi</p>",
@@ -45,7 +45,7 @@ describe("createOciSmtpMailer", () => {
 
     expect(messageId).toMatch(/^<.+>$/);
     expect(sendMail).toHaveBeenCalledWith({
-      from: config.from,
+      from: '"Acme" <news@acme.com>',
       to: "ana@example.com",
       subject: "Hi",
       html: "<p>Hi</p>",

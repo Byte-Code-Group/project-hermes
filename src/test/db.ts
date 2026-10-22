@@ -7,7 +7,7 @@ export function setupTestDb(): Db {
   const db = createDb(inject("databaseUrl"));
 
   beforeEach(async () => {
-    await db.execute(sql`TRUNCATE deliveries, campaigns, contacts CASCADE`);
+    await db.execute(sql`TRUNCATE deliveries, campaigns, contacts, senders, domains, workspace_members, workspaces, "session", "account", "verification", "user" CASCADE`);
   });
 
   afterAll(async () => {
