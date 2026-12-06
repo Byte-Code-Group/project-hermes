@@ -203,5 +203,11 @@ set `TEST_DATABASE_URL` (CI does this).
 [MIT](LICENSE) © [Byte Code Group](https://github.com/Byte-Code-Group)
 
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:3fd68c,50:141a17,100:0a0f0c&height=110&section=footer&text=built%20by%20Byte%20Code%20Group&fontSize=16&fontColor=e6efe9&fontAlignY=72" width="100%" alt="Built by Byte Code Group" />
+  <a href="https://github.com/Byte-Code-Group"><img src="https://raw.githubusercontent.com/Byte-Code-Group/.github/main/assets/logo.png" width="64" alt="Byte Code Group" /></a>
+  <br />
+  <sub>Built by <a href="https://www.bytecodegroup.com.br"><b>Byte Code Group</b></a></sub>
+</p>
+
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:3fd68c,50:141a17,100:0a0f0c&height=110&section=footer" width="100%" alt="" />
 </p>
